@@ -479,7 +479,13 @@ export type Database = {
       sync_my_admin_role: { Args: never; Returns: boolean }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user"
+      app_role:
+        | "admin"
+        | "moderator"
+        | "user"
+        | "super_admin"
+        | "company_admin"
+        | "company_user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -607,7 +613,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user"],
+      app_role: [
+        "admin",
+        "moderator",
+        "user",
+        "super_admin",
+        "company_admin",
+        "company_user",
+      ],
     },
   },
 } as const
