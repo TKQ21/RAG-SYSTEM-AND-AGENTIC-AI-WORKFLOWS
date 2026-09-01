@@ -555,6 +555,7 @@ export type Database = {
         Returns: boolean
       }
       current_company_id: { Args: never; Returns: string }
+      delete_document: { Args: { _document_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -568,52 +569,72 @@ export type Database = {
         Returns: boolean
       }
       is_super_admin: { Args: never; Returns: boolean }
-      match_document_chunks:
-        | {
-            Args: {
-              filter_user_id: string
-              match_count?: number
-              match_threshold?: number
-              query_embedding: string
-            }
-            Returns: {
-              chunk_index: number
-              content: string
-              document_id: string
-              document_name: string
-              end_char: number
-              id: string
-              page_num: number
-              similarity: number
-              start_char: number
-            }[]
-          }
-        | {
-            Args: {
-              filter_space_id?: string
-              filter_user_id: string
-              match_count?: number
-              match_threshold?: number
-              query_embedding: string
-            }
-            Returns: {
-              chunk_index: number
-              content: string
-              document_id: string
-              document_name: string
-              end_char: number
-              id: string
-              page_num: number
-              similarity: number
-              start_char: number
-            }[]
-          }
+      join_company_with_code: { Args: { _code: string }; Returns: Json }
+      match_document_chunks: {
+        Args: {
+          filter_company_id?: string
+          filter_space_id?: string
+          filter_user_id: string
+          match_count?: number
+          match_threshold?: number
+          query_embedding: string
+        }
+        Returns: {
+          chunk_index: number
+          content: string
+          document_id: string
+          document_name: string
+          end_char: number
+          id: string
+          page_num: number
+          similarity: number
+          start_char: number
+        }[]
+      }
+      my_company: { Args: never; Returns: Json }
       same_company: { Args: { _user_id: string }; Returns: boolean }
+      set_user_role: {
+        Args: { _enabled: boolean; _role: string; _user_id: string }
+        Returns: undefined
+      }
       space_access_level: {
         Args: { _space_id: string; _user_id: string }
         Returns: string
       }
+      super_admin_companies: {
+        Args: never
+        Returns: {
+          chunk_count: number
+          company_code: string
+          company_name: string
+          created_at: string
+          doc_count: number
+          id: string
+          query_count: number
+          status: string
+          user_count: number
+        }[]
+      }
+      super_admin_company_users: {
+        Args: { _company_id: string }
+        Returns: {
+          created_at: string
+          email: string
+          name: string
+          roles: string[]
+          user_id: string
+        }[]
+      }
+      super_admin_create_company: {
+        Args: { _code: string; _name: string }
+        Returns: string
+      }
+      super_admin_set_company_status: {
+        Args: { _company_id: string; _status: string }
+        Returns: undefined
+      }
       sync_my_admin_role: { Args: never; Returns: boolean }
+      verify_company_code: { Args: { _code: string }; Returns: boolean }
     }
     Enums: {
       app_role:
