@@ -264,14 +264,14 @@ function SpaceWorkbench({ space, userId, onChanged }: { space: KnowledgeSpace; u
 
   const handleDelete = async (id: string) => {
     setBusyId(id);
-    await supabase.from("document_chunks").delete().eq("document_id", id);
-    const { error } = await supabase.from("documents").delete().eq("id", id);
+    const { error } = await (supabase as any).rpc("delete_document", { _document_id: id });
     setBusyId(null);
-    if (error) { toast.error(error.message); return; }
+    if (error) { toast.error(error.message || "Could not delete document"); return; }
     toast.success("Document deleted");
     await loadDocs();
     onChanged();
   };
+
 
   const totals = useMemo(() => ({
     chunks: docs.reduce((s, d) => s + (d.chunk_count || 0), 0),
