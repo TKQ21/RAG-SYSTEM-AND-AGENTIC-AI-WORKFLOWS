@@ -305,11 +305,17 @@ export function useAgentChat(userId: string | null, spaceId: string | null = nul
   }, [spaceId]);
 
   const removeDocument = useCallback(async (id: string) => {
+    // Server-side delete: clears chat references, chunks and the document in one
+    // tenant-checked transaction (a client-side delete used to fail silently).
+    const { error } = await (supabase as any).rpc("delete_document", { _document_id: id });
+    if (error) {
+      console.error("delete document failed", error);
+      toast.error(error.message || "Could not delete document");
+      return;
+    }
     setDocuments((prev) => prev.filter((d) => d.id !== id));
     setActiveDocumentId((cur) => (cur === id ? null : cur));
-    // Cascade-style delete via RLS: remove chunks then document
-    await supabase.from("document_chunks").delete().eq("document_id", id);
-    await supabase.from("documents").delete().eq("id", id);
+
     let remainQuery = supabase.from("documents").select("chunk_count");
     remainQuery = spaceId ? remainQuery.eq("space_id", spaceId) : remainQuery.is("space_id", null);
     const { data } = await remainQuery;
