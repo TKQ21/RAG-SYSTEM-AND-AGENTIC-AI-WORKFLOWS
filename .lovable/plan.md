@@ -1,93 +1,59 @@
+# Multi-Tenant (Company) SaaS Conversion + Delete Fix
 
-## Goals
-1. **Accuracy fix** — "40-50 age group" must return **74.32%**, and "about Ratan Tata" must return the full multi-paragraph biography (born 1937, Parsi family, Cornell, Harvard, $50M gifts, etc.).
-2. **Scale to 10,000-page documents** without timeouts or memory blowups.
-3. **UI overhaul** — remove login, add cinematic intro (lightning flash → animated "RAG System & Agentic AI Workflow" title → fade into app), fix chat-history delete bug, premium dark SaaS look (Linear/Stripe/Notion vibe).
+## 1. Why documents don't delete today
 
----
+`chat_history.document_id` has a foreign key to `documents.id` with no delete rule. As soon as a document is referenced by a chat message, deleting the document fails with a foreign-key error — and in the user-facing delete path that error is never surfaced, so the UI just silently keeps the document.
 
-## Part 1 — Retrieval correctness (backend)
+Fix: change that foreign key to clear the reference on delete (`ON DELETE SET NULL`), delete chunks + document in one server-side function, and surface any error in the UI toast.
 
-Root cause of wrong answers:
-- **Numeric mapping bug**: For Power BI tables the model still aligns the wrong index. Fix by switching from "trust the LLM" to **deterministic table parsing** in the edge function: detect label arrays + value arrays in a chunk, build an index→value map server-side, and inject it as structured context (`"40-50": 74.32%`) so the LLM cannot misalign.
-- **Biography truncation**: Current ±1 neighbor expansion is not enough when the "About" section spans 8–12 chunks. Fix by:
-  - When the top hit's section heading matches the query intent (`about`, `biography`, `early life`, etc.), pull **all chunks of that section** (same `document_id`, contiguous `chunk_index` range bounded by the next heading), not just ±1.
-  - Detect section boundaries during ingestion and store `section_title` per chunk.
+## 2. Tenant model (one app, one database, full isolation)
 
-Changes:
-- `process-document/index.ts`: tag each chunk with `section_title` (detected from headings/font size cues) and `section_id`.
-- `agent-chat/index.ts`:
-  - New `extractTablePairs(chunk)` helper → emits deterministic `label:value` pairs for the LLM.
-  - New `expandSection(topHit)` → returns full section when query is biographical/descriptive.
-  - Bump retrieval to 25 chunks, then dedupe by section.
-- Migration: add `section_title TEXT`, `section_id INT` to `document_chunks` + index.
+New tables:
 
-## Part 2 — 10,000-page document support
+- `companies` — `company_name`, `company_code` (unique), `status` (active/inactive)
+- `profiles` — one row per user: `company_id`, `email`, `name`, created/updated stamps
+- `app_role` enum extended to `super_admin`, `company_admin`, `company_user`; roles stay in the existing `user_roles` table (never on profiles)
 
-- **Streaming ingestion**: process PDF page-by-page in a queue; never load the whole file into memory.
-- **Background job**: `process-document` enqueues into a new `ingestion_jobs` table; a new `process-document-worker` edge function picks pages in batches of 20, embeds, inserts, and updates progress %.
-- **Chunk batching**: embed in batches of 50 with concurrency 4 to stay under Gemini rate limits.
-- **Status UI**: progress bar per document ("Processed 3,420 / 10,000 pages").
-- Migration: `ingestion_jobs(document_id, total_pages, processed_pages, status, error)`.
+`company_id` added to: `documents`, `document_chunks`, `knowledge_spaces`, `space_members`, `chat_sessions`, `chat_history`, `search_logs`.
 
-## Part 3 — UI overhaul
+Security helpers (all `SECURITY DEFINER`, so nothing is readable from the client):
 
-Remove auth gate; app opens straight into the experience.
+- `current_company_id()` — reads the caller's company from `profiles`, never from the request
+- `is_super_admin()`, `is_company_admin()`
+- A trigger on every tenant table forces `company_id = current_company_id()` on insert and blocks changing it on update, so a client-supplied `company_id` is ignored entirely.
 
-**Intro sequence (≈3.5s, skippable on click)**
-```text
-[0.0s] Black screen
-[0.3s] Lightning bolt SVG flashes across screen (white → electric blue), screen-shake
-[0.8s] "RAG System" letters drop in, glow blue
-[1.4s] "& Agentic AI Workflow" slides in below, glow purple
-[2.5s] Hold
-[3.0s] Whole title fades + scales out
-[3.5s] Main app fades in
-```
-Built with Framer Motion; uses `sessionStorage` so it only plays once per session.
+## 3. RLS rewrite
 
-**Main app layout**
-```text
-┌─────────────┬────────────────────────────┬──────────────┐
-│  Sidebar    │  Chat (centered, max-3xl)  │  Insights    │
-│  collapsible│  - bubbles user vs AI      │  collapsible │
-│  Chats      │  - typing dots             │  - sources   │
-│  History    │  - copy/regen/like         │  - reasoning │
-│  Documents  │  - markdown + code blocks  │    log       │
-│  Settings   │  Sticky input + chips      │              │
-└─────────────┴────────────────────────────┴──────────────┘
-```
+Every tenant table's policies are replaced with: `company_id = current_company_id() OR is_super_admin()`, plus the existing per-user ownership rules for personal rows. Writes additionally require the correct role (company admins for documents/spaces/users, everyone for their own chat). `companies` is readable only for your own company (super admin sees all); only super admin can insert/update/deactivate.
 
-**Style tokens (`index.css` + `tailwind.config.ts`)**
-- Background: `#0a0a0f` → `#12121a` gradient
-- Surfaces: charcoal `#1a1a24` with backdrop-blur and 1px border `hsl(240 10% 20%)`
-- Accent: electric blue `hsl(220 90% 65%)` + violet `hsl(265 85% 70%)` glow
-- Radius 14px everywhere, soft shadows `0 8px 32px hsl(220 90% 50% / 0.08)`
-- Font: Inter via Google Fonts, tabular-nums for timestamps
+## 4. RAG retrieval isolation (filter at the database level)
 
-**Chat history delete bug** — current `deleteConversation` removes from local state but the active conversation isn't reset; fix by clearing `activeId` when deleted and ensuring DB row + messages are cascaded.
+`match_document_chunks` gains a mandatory company filter resolved *inside* the function from `current_company_id()` — the SQL `WHERE` clause carries `dc.company_id = <caller's company>`, so the vector index search itself never crosses tenants. No post-filtering anywhere. Same in the keyword-fallback and neighbour-expansion queries in the `agent-chat` function, and in the admin RPCs (`admin_user_overview`, `admin_recent_queries`, `admin_recent_documents`, `admin_all_spaces`) which become company-scoped unless the caller is super admin.
 
-**Files**
-- New: `src/components/IntroAnimation.tsx`, `src/components/AppShell.tsx`, `src/components/InsightsPanel.tsx`, `src/components/ChatBubble.tsx`, `src/components/QuickPrompts.tsx`
-- Edit: `src/pages/Index.tsx` (mount intro then shell), `src/App.tsx` (drop auth route guards), `src/index.css`, `tailwind.config.ts`
-- Delete: `src/pages/Auth.tsx` and any `ProtectedRoute` wrapper
+## 5. Login with Company Code
 
----
+`/auth` gets a Company Code field alongside email + password. Flow:
+1. Sign in with email/password.
+2. Server-side function verifies the entered code matches the company on the user's profile and that the company is `active`; a mismatch signs the session straight back out.
+3. Session then carries the user; authorization always derives the company from the database, never from the form.
 
-## Technical details
+Sign-up is by invitation only: a company admin (or super admin) creates users for their company, so a new account can never pick its own tenant.
 
-- **Migration order**: (a) add columns + jobs table → (b) backfill `section_title` for existing chunks via one-shot SQL using regex on `content` → (c) deploy edge functions.
-- **Re-index existing docs**: provide a "Re-index" button per document that re-runs ingestion with the new section detector. Existing chunks stay queryable in the meantime.
-- **Auth removal safety**: keep `user_roles`/RLS in DB but switch policies on `documents`/`chunks`/`messages` to allow anon read+write scoped by an anonymous client-generated `session_id` stored in localStorage. (User explicitly asked to remove the login panel.)
-- **Framer Motion** added via `bun add framer-motion`.
-- **Performance**: virtualize message list with `react-virtuoso` once a conversation exceeds 100 messages.
+## 6. Dashboards
 
----
+- Existing `/admin` design is kept. It becomes automatically company-scoped: company name in the header, and only that company's users, documents, spaces, logs and stats. No company selector.
+- New `/super-admin` area (super admin only, reusing the same visual style): create companies, list them with usage counts, activate/deactivate, create/manage company admins, cross-company stats.
 
-## Deliverables / acceptance
-1. Query "40–50 age group में heart disease %" → answer **74.32%** with citation.
-2. Query "Ratan Tata ke about section" → full bio paragraph (Bombay 1937 → Cornell → Harvard → $50M gifts).
-3. Upload a 10k-page PDF → progress bar advances, no timeout, queryable when done.
-4. App loads with lightning intro, no login screen, polished dark UI, working sidebar collapse, working chat-history delete.
+## 7. Existing data migration (no deletion)
 
-Confirm and I'll execute in this order: migration → backend functions → UI.
+The migration creates one company for your current data and assigns every existing user, space, document, chunk, chat session, message and log to it. Default: `company_name = "NEXUS RAG"`, `company_code = "NEXUS"` — tell me if you want a different name/code and I'll use that instead. Nothing is dropped or emptied.
+
+## 8. Acceptance tests
+
+After implementation I'll run the isolation tests end-to-end in a browser against two seeded companies: cross-company document listing, RAG answers, direct-ID access attempts, forged `company_id` on upload, company admin reaching super-admin routes, and super admin managing all companies — and report each result.
+
+## Technical notes
+
+- Two migrations: (a) schema + company_id backfill + triggers + RLS, (b) function/RPC rewrites, so the backfill is verifiable before policies tighten.
+- Edge functions touched: `agent-chat`, `process-document`, `ingest-source`, `reindex-document`, `suggest-followups` — each resolves company from the verified JWT and stamps it on writes.
+- Front end touched: `Auth.tsx`, `useRole.ts` (adds `companyId`, `isSuperAdmin`), `Admin.tsx`, `SpaceManager.tsx`, `useAgentChat.ts`, `useSpaces.ts`, `App.tsx` routes. No redesign.
