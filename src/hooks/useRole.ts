@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 /**
  * RBAC helper. On sign-in the caller's admin role is synced from the
  * admin-email allowlist (server side, verified email only), then read back.
+ * Roles live in `user_roles` only — never on a profile row.
  */
 export function useRole(userId: string | null) {
   const [roles, setRoles] = useState<string[]>([]);
@@ -27,10 +28,16 @@ export function useRole(userId: string | null) {
     return () => { cancelled = true; };
   }, [userId]);
 
+  const isSuperAdmin = roles.includes("super_admin");
+  const isCompanyAdmin = isSuperAdmin || roles.includes("company_admin") || roles.includes("admin");
+
   return {
     roles,
     loading,
-    isAdmin: roles.includes("admin"),
-    isViewer: roles.includes("viewer"),
+    isSuperAdmin,
+    isCompanyAdmin,
+    // legacy alias used across the admin UI
+    isAdmin: isCompanyAdmin,
+    isViewer: roles.includes("company_user") || roles.includes("viewer"),
   };
 }
