@@ -37,6 +37,7 @@ export type Database = {
       }
       chat_history: {
         Row: {
+          company_id: string | null
           created_at: string | null
           document_id: string | null
           id: string
@@ -46,6 +47,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          company_id?: string | null
           created_at?: string | null
           document_id?: string | null
           id?: string
@@ -55,6 +57,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          company_id?: string | null
           created_at?: string | null
           document_id?: string | null
           id?: string
@@ -64,6 +67,13 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "chat_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "chat_history_document_id_fkey"
             columns: ["document_id"]
@@ -75,6 +85,7 @@ export type Database = {
       }
       chat_sessions: {
         Row: {
+          company_id: string
           created_at: string
           id: string
           session_id: string
@@ -84,6 +95,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          company_id: string
           created_at?: string
           id?: string
           session_id: string
@@ -93,6 +105,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          company_id?: string
           created_at?: string
           id?: string
           session_id?: string
@@ -103,6 +116,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "chat_sessions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "chat_sessions_space_id_fkey"
             columns: ["space_id"]
             isOneToOne: false
@@ -111,9 +131,37 @@ export type Database = {
           },
         ]
       }
+      companies: {
+        Row: {
+          company_code: string
+          company_name: string
+          created_at: string
+          id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          company_code: string
+          company_name: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          company_code?: string
+          company_name?: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       document_chunks: {
         Row: {
           chunk_index: number
+          company_id: string
           content: string
           created_at: string
           document_id: string
@@ -128,6 +176,7 @@ export type Database = {
         }
         Insert: {
           chunk_index: number
+          company_id: string
           content: string
           created_at?: string
           document_id: string
@@ -142,6 +191,7 @@ export type Database = {
         }
         Update: {
           chunk_index?: number
+          company_id?: string
           content?: string
           created_at?: string
           document_id?: string
@@ -155,6 +205,13 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "document_chunks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "document_chunks_document_id_fkey"
             columns: ["document_id"]
@@ -174,6 +231,7 @@ export type Database = {
       documents: {
         Row: {
           chunk_count: number
+          company_id: string
           created_at: string
           id: string
           mime_type: string | null
@@ -185,6 +243,7 @@ export type Database = {
         }
         Insert: {
           chunk_count?: number
+          company_id: string
           created_at?: string
           id?: string
           mime_type?: string | null
@@ -196,6 +255,7 @@ export type Database = {
         }
         Update: {
           chunk_count?: number
+          company_id?: string
           created_at?: string
           id?: string
           mime_type?: string | null
@@ -207,6 +267,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "documents_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "documents_space_id_fkey"
             columns: ["space_id"]
             isOneToOne: false
@@ -217,6 +284,7 @@ export type Database = {
       }
       knowledge_spaces: {
         Row: {
+          company_id: string
           created_at: string
           description: string | null
           domain: string
@@ -227,6 +295,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          company_id: string
           created_at?: string
           description?: string | null
           domain?: string
@@ -237,6 +306,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          company_id?: string
           created_at?: string
           description?: string | null
           domain?: string
@@ -246,10 +316,54 @@ export type Database = {
           owner_id?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_spaces_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          company_id: string
+          created_at: string
+          email: string | null
+          id: string
+          name: string | null
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          email?: string | null
+          id: string
+          name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       search_logs: {
         Row: {
+          company_id: string
           created_at: string
           id: string
           latency_ms: number
@@ -262,6 +376,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          company_id: string
           created_at?: string
           id?: string
           latency_ms?: number
@@ -274,6 +389,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          company_id?: string
           created_at?: string
           id?: string
           latency_ms?: number
@@ -287,6 +403,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "search_logs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "search_logs_space_id_fkey"
             columns: ["space_id"]
             isOneToOne: false
@@ -298,6 +421,7 @@ export type Database = {
       space_members: {
         Row: {
           access_level: string
+          company_id: string
           created_at: string
           id: string
           space_id: string
@@ -305,6 +429,7 @@ export type Database = {
         }
         Insert: {
           access_level?: string
+          company_id: string
           created_at?: string
           id?: string
           space_id: string
@@ -312,12 +437,20 @@ export type Database = {
         }
         Update: {
           access_level?: string
+          company_id?: string
           created_at?: string
           id?: string
           space_id?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "space_members_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "space_members_space_id_fkey"
             columns: ["space_id"]
@@ -421,6 +554,7 @@ export type Database = {
         Args: { _space_id: string; _user_id: string }
         Returns: boolean
       }
+      current_company_id: { Args: never; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -428,10 +562,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_company_admin: { Args: never; Returns: boolean }
       is_space_owner: {
         Args: { _space_id: string; _user_id: string }
         Returns: boolean
       }
+      is_super_admin: { Args: never; Returns: boolean }
       match_document_chunks:
         | {
             Args: {
@@ -472,6 +608,7 @@ export type Database = {
               start_char: number
             }[]
           }
+      same_company: { Args: { _user_id: string }; Returns: boolean }
       space_access_level: {
         Args: { _space_id: string; _user_id: string }
         Returns: string
