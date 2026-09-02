@@ -76,7 +76,7 @@ export function useSpaces(userId: string | null) {
           domain: input.domain,
           description: input.description || null,
           is_private: input.isPrivate,
-        })
+        } as any)
         .select("id,name,domain,description,is_private,owner_id,created_at")
         .single();
       if (error) throw new Error(error.message);
@@ -118,7 +118,7 @@ export async function listMembers(spaceId: string): Promise<SpaceMember[]> {
 export async function addMember(spaceId: string, memberUserId: string, level: AccessLevel) {
   const { error } = await supabase
     .from("space_members")
-    .upsert({ space_id: spaceId, user_id: memberUserId, access_level: level }, { onConflict: "space_id,user_id" });
+    .upsert({ space_id: spaceId, user_id: memberUserId, access_level: level } as any, { onConflict: "space_id,user_id" });
   if (error) throw new Error(error.message);
 }
 

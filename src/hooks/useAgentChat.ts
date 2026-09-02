@@ -209,7 +209,7 @@ export function useAgentChat(userId: string | null, spaceId: string | null = nul
             results_count: assistantContent ? 1 : 0,
             latency_ms: Date.now() - startedAt,
             success: true,
-          })
+          } as any)
           .then(({ error }) => { if (error) console.error("search log failed", error.message); });
       }
 
@@ -244,7 +244,7 @@ export function useAgentChat(userId: string | null, spaceId: string | null = nul
             results_count: 0,
             latency_ms: Date.now() - startedAt,
             success: false,
-          })
+          } as any)
           .then(({ error }) => { if (error) console.error("search log failed", error.message); });
       }
     } finally {
@@ -359,7 +359,7 @@ export function useAgentChat(userId: string | null, spaceId: string | null = nul
     if (userId) {
       supabase
         .from("chat_sessions")
-        .upsert({ user_id: userId, session_id: fresh, title: "New Chat" }, { onConflict: "user_id,session_id" })
+        .upsert({ user_id: userId, session_id: fresh, title: "New Chat" } as any, { onConflict: "user_id,session_id" })
         .then(({ error }) => { if (error) console.error("create session failed", error); });
     }
   }, [userId]);
