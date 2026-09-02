@@ -136,6 +136,7 @@ export type Database = {
           company_code: string
           company_name: string
           created_at: string
+          email_domain: string | null
           id: string
           status: string
           updated_at: string
@@ -144,6 +145,7 @@ export type Database = {
           company_code: string
           company_name: string
           created_at?: string
+          email_domain?: string | null
           id?: string
           status?: string
           updated_at?: string
@@ -152,6 +154,7 @@ export type Database = {
           company_code?: string
           company_name?: string
           created_at?: string
+          email_domain?: string | null
           id?: string
           status?: string
           updated_at?: string
@@ -592,6 +595,7 @@ export type Database = {
         }[]
       }
       my_company: { Args: never; Returns: Json }
+      provision_my_profile: { Args: never; Returns: Json }
       same_company: { Args: { _user_id: string }; Returns: boolean }
       set_user_role: {
         Args: { _enabled: boolean; _role: string; _user_id: string }
@@ -600,6 +604,17 @@ export type Database = {
       space_access_level: {
         Args: { _space_id: string; _user_id: string }
         Returns: string
+      }
+      super_admin_all_users: {
+        Args: never
+        Returns: {
+          company_id: string
+          company_name: string
+          created_at: string
+          email: string
+          roles: string[]
+          user_id: string
+        }[]
       }
       super_admin_companies: {
         Args: never
@@ -626,11 +641,23 @@ export type Database = {
         }[]
       }
       super_admin_create_company: {
-        Args: { _code: string; _name: string }
+        Args: { _code: string; _domain?: string; _name: string }
         Returns: string
+      }
+      super_admin_set_company_domain: {
+        Args: { _company_id: string; _domain: string }
+        Returns: undefined
       }
       super_admin_set_company_status: {
         Args: { _company_id: string; _status: string }
+        Returns: undefined
+      }
+      super_admin_set_role: {
+        Args: { _enabled: boolean; _role: string; _user_id: string }
+        Returns: undefined
+      }
+      super_admin_set_user_company: {
+        Args: { _company_id: string; _user_id: string }
         Returns: undefined
       }
       sync_my_admin_role: { Args: never; Returns: boolean }
