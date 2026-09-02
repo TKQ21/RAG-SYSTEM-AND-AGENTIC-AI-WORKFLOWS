@@ -148,9 +148,14 @@ function buildVariants(question: string): string[] {
   return Array.from(new Set([question, norm, keywords(question).join(" "), expanded].filter((s) => s && s.length > 1)));
 }
 
-// Restrict a document_chunks query to one knowledge space when the user has a space selected.
+// Tenant scope: resolved server-side from the caller's profile row, never from the request body.
+let COMPANY_ID: string | null = null;
+
+// Every document_chunks read is scoped to the caller's company first, then to the
+// selected knowledge space. Company scoping is mandatory for tenant isolation.
 function scopeSpace(query: any, spaceId: string | null) {
-  return spaceId ? query.eq("space_id", spaceId) : query;
+  const scoped = COMPANY_ID ? query.eq("company_id", COMPANY_ID) : query;
+  return spaceId ? scoped.eq("space_id", spaceId) : scoped;
 }
 
 async function keywordFallbackSearch(supabase: any, question: string, userId: string, spaceId: string | null = null): Promise<RetrievedChunk[]> {
@@ -168,8 +173,7 @@ async function keywordFallbackSearch(supabase: any, question: string, userId: st
   const { data, error } = await scopeSpace(
     supabase
       .from("document_chunks")
-      .select("id,document_id,document_name,content,chunk_index,page_num")
-      .eq("user_id", userId),
+      .select("id,document_id,document_name,content,chunk_index,page_num"),
     spaceId,
   )
     .or(orFilter)
@@ -256,8 +260,7 @@ async function expandDocumentContext(
     const { data, error } = await scopeSpace(
       supabase
         .from("document_chunks")
-        .select("id,document_id,document_name,content,chunk_index,page_num")
-        .eq("user_id", userId),
+        .select("id,document_id,document_name,content,chunk_index,page_num"),
       spaceId,
     )
       .in("document_id", docIds)
@@ -698,7 +701,7 @@ async function spreadsheetAggregateAnswer(question: string, chunks: RetrievedChu
   const { data, error } = await supabase
     .from("document_chunks")
     .select("id,document_id,document_name,content,chunk_index,page_num")
-    .eq("user_id", userId)
+    .eq("company_id", COMPANY_ID)
     .in("document_id", candidateDocIds)
     .order("chunk_index", { ascending: true })
     .limit(5000);
@@ -869,7 +872,7 @@ async function saveAssistantResponse(stream: ReadableStream<Uint8Array>, supabas
         } catch {}
       }
     }
-    if (full.trim()) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId });
+    if (full.trim()) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId, company_id: COMPANY_ID });
   } catch (error) {
     console.error("history save failed:", error);
   }
@@ -976,7 +979,7 @@ async function streamLongFormCompletion({
         }
 
         if (sessionId && full.trim()) {
-          const { error } = await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId });
+          const { error } = await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId, company_id: COMPANY_ID });
           if (error) console.error("history save failed:", error.message);
         }
         saved = true;
@@ -1026,6 +1029,21 @@ serve(async (req) => {
     }
     const userId = userData.user.id;
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
+
+    // Multi-tenant isolation: the company comes from the authenticated user's profile row.
+    const { data: profileRow } = await supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", userId)
+      .maybeSingle();
+    COMPANY_ID = (profileRow as any)?.company_id ?? null;
+    if (!COMPANY_ID) {
+      return new Response(
+        JSON.stringify({ error: "Your account is not linked to a company yet. Please contact your administrator." }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const body = await req.json();
     const { messages, mode, sessionId, activeDocumentId, spaceId } = body || {};
     const safeMessages: Message[] = Array.isArray(messages) ? messages : [];
@@ -1069,7 +1087,7 @@ serve(async (req) => {
         : userQuery;
 
     if (sessionId && userQuery) {
-      await supabase.from("chat_history").insert({ session_id: sessionId, role: "user", message: userQuery, user_id: userId });
+      await supabase.from("chat_history").insert({ session_id: sessionId, role: "user", message: userQuery, user_id: userId, company_id: COMPANY_ID });
     }
 
     const aiMessages: Message[] = [
@@ -1094,6 +1112,7 @@ serve(async (req) => {
             match_threshold: 0.0,
             match_count: 40,
             filter_space_id: activeSpaceId,
+            filter_company_id: COMPANY_ID,
           });
           if (error) {
             console.error("match_document_chunks failed:", error.message);
@@ -1182,19 +1201,19 @@ serve(async (req) => {
       if (chunks.length > 0) {
         const sheetAnswer = await spreadsheetAggregateAnswer(userQuery, chunks, supabase, userId);
         if (sheetAnswer) {
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: sheetAnswer, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: sheetAnswer, user_id: userId, company_id: COMPANY_ID });
           return sseTextResponse(sheetAnswer);
         }
 
         const posAnswer = positionAnswer(userQuery, chunks, previousUserTurns);
         if (posAnswer) {
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: posAnswer, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: posAnswer, user_id: userId, company_id: COMPANY_ID });
           return sseTextResponse(posAnswer);
         }
 
         const exactAnswer = exactStructuredAnswer(userQuery, chunks);
         if (exactAnswer) {
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: exactAnswer, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: exactAnswer, user_id: userId, company_id: COMPANY_ID });
           return sseTextResponse(exactAnswer);
         }
 
@@ -1255,7 +1274,7 @@ serve(async (req) => {
               similarity: 0,
             } as RetrievedChunk));
           const fallbackText = deterministicFallback(userQuery, fallbackChunks);
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: fallbackText, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: fallbackText, user_id: userId, company_id: COMPANY_ID });
           return sseTextResponse(fallbackText);
         }
       }
