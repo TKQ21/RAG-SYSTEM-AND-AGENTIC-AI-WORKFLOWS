@@ -273,6 +273,20 @@ function chunkSpreadsheetRowsImpl(clean: string): string[] {
   return chunks;
 }
 
+// Resolves the caller's tenant + admin rights server-side. Never trust client input for these.
+async function resolveTenant(supabase: any, userId: string) {
+  const [{ data: profile }, { data: roleRows }] = await Promise.all([
+    supabase.from("profiles").select("company_id").eq("id", userId).maybeSingle(),
+    supabase.from("user_roles").select("role").eq("user_id", userId),
+  ]);
+  const roles: string[] = ((roleRows || []) as any[]).map((r) => String(r.role));
+  return {
+    companyId: (profile as any)?.company_id ?? null,
+    isSuperAdmin: roles.includes("super_admin"),
+    isCompanyAdmin: roles.some((r) => r === "company_admin" || r === "admin" || r === "super_admin"),
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -294,11 +308,35 @@ serve(async (req) => {
     }
     const userId = userData.user.id;
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
+    const tenant = await resolveTenant(supabase, userId);
+    if (!tenant.companyId) {
+      return new Response(JSON.stringify({ error: "Your account is not linked to a company yet." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!tenant.isCompanyAdmin) {
+      return new Response(JSON.stringify({ error: "Only company admins can add documents to the knowledge base." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const companyId: string = tenant.companyId;
+
     const { documentName, documentText, mimeType, fileSize, pageImages, pdfBase64, pageCount, spaceId } = await req.json();
     const targetSpaceId = typeof spaceId === "string" && spaceId ? spaceId : null;
 
-    // Permission-based document access: only editors/admins of a knowledge space may ingest into it.
+    // Permission-based document access: only editors/admins of a knowledge space may ingest into it,
+    // and the space must belong to the caller's own company.
     if (targetSpaceId) {
+      const { data: spaceRow } = await supabase
+        .from("knowledge_spaces")
+        .select("company_id")
+        .eq("id", targetSpaceId)
+        .maybeSingle();
+      if (!spaceRow || ((spaceRow as any).company_id !== companyId && !tenant.isSuperAdmin)) {
+        return new Response(JSON.stringify({ error: "Unknown knowledge space" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const { data: canWrite, error: permErr } = await supabase.rpc("can_write_space", {
         _space_id: targetSpaceId,
         _user_id: userId,
@@ -359,6 +397,7 @@ serve(async (req) => {
         chunk_count: 0,
         user_id: userId,
         space_id: targetSpaceId,
+        company_id: companyId,
       })
       .select("id")
       .single();
@@ -413,6 +452,7 @@ serve(async (req) => {
           end_char: pos.realStart + slice[j].length,
           user_id: userId,
           space_id: targetSpaceId,
+          company_id: companyId,
         });
         if (pendingRows.length >= BATCH_INSERT) await flush();
       }

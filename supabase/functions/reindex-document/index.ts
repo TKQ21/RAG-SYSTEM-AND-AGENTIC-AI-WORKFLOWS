@@ -41,6 +41,20 @@ async function embedBatch(texts: string[]): Promise<number[][]> {
   return vectors;
 }
 
+// Resolves the caller's tenant + admin rights server-side. Never trust client input for these.
+async function resolveTenant(supabase: any, userId: string) {
+  const [{ data: profile }, { data: roleRows }] = await Promise.all([
+    supabase.from("profiles").select("company_id").eq("id", userId).maybeSingle(),
+    supabase.from("user_roles").select("role").eq("user_id", userId),
+  ]);
+  const roles: string[] = ((roleRows || []) as any[]).map((r) => String(r.role));
+  return {
+    companyId: (profile as any)?.company_id ?? null,
+    isSuperAdmin: roles.includes("super_admin"),
+    isCompanyAdmin: roles.some((r) => r === "company_admin" || r === "admin" || r === "super_admin"),
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -73,7 +87,7 @@ serve(async (req) => {
 
     const { data: doc, error: docErr } = await supabase
       .from("documents")
-      .select("id, name, user_id, space_id")
+      .select("id, name, user_id, space_id, company_id")
       .eq("id", documentId)
       .maybeSingle();
     if (docErr || !doc) {
@@ -83,8 +97,15 @@ serve(async (req) => {
       });
     }
 
-    // Permission: owner, or a space editor/admin when the doc lives in a knowledge space.
-    let allowed = doc.user_id === userId;
+    const tenant = await resolveTenant(supabase, userId);
+    if (!tenant.isSuperAdmin && (!tenant.companyId || (doc as any).company_id !== tenant.companyId)) {
+      return new Response(JSON.stringify({ error: "Document not found" }), {
+        status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Permission: owner, company admin, or a space editor/admin when the doc lives in a knowledge space.
+    let allowed = doc.user_id === userId || tenant.isCompanyAdmin;
     if (!allowed && doc.space_id) {
       const { data: canWrite } = await supabase.rpc("can_write_space", {
         _space_id: doc.space_id,

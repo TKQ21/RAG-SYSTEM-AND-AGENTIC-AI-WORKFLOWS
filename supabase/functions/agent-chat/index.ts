@@ -148,12 +148,14 @@ function buildVariants(question: string): string[] {
   return Array.from(new Set([question, norm, keywords(question).join(" "), expanded].filter((s) => s && s.length > 1)));
 }
 
-// Restrict a document_chunks query to one knowledge space when the user has a space selected.
-function scopeSpace(query: any, spaceId: string | null) {
-  return spaceId ? query.eq("space_id", spaceId) : query;
+// Every document_chunks read is scoped to the caller's company first (tenant isolation,
+// resolved server-side from the profile row), then to the selected knowledge space.
+function scopeSpace(query: any, spaceId: string | null, companyId: string) {
+  const scoped = query.eq("company_id", companyId);
+  return spaceId ? scoped.eq("space_id", spaceId) : scoped;
 }
 
-async function keywordFallbackSearch(supabase: any, question: string, userId: string, spaceId: string | null = null): Promise<RetrievedChunk[]> {
+async function keywordFallbackSearch(supabase: any, companyId: string, question: string, spaceId: string | null = null): Promise<RetrievedChunk[]> {
   const terms = expandedKeywords(question)
     .filter((term) => (/\d/.test(term) || term.length >= 3) && !/^(isme|kis|kya|hai)$/.test(term))
     .slice(0, 14);
@@ -168,9 +170,9 @@ async function keywordFallbackSearch(supabase: any, question: string, userId: st
   const { data, error } = await scopeSpace(
     supabase
       .from("document_chunks")
-      .select("id,document_id,document_name,content,chunk_index,page_num")
-      .eq("user_id", userId),
+      .select("id,document_id,document_name,content,chunk_index,page_num"),
     spaceId,
+    companyId,
   )
     .or(orFilter)
     .limit(60);
@@ -239,7 +241,7 @@ function isDeepIntent(question: string): boolean {
 
 async function expandDocumentContext(
   supabase: any,
-  userId: string,
+  companyId: string,
   chunks: RetrievedChunk[],
   question: string,
   spaceId: string | null = null,
@@ -256,9 +258,9 @@ async function expandDocumentContext(
     const { data, error } = await scopeSpace(
       supabase
         .from("document_chunks")
-        .select("id,document_id,document_name,content,chunk_index,page_num")
-        .eq("user_id", userId),
+        .select("id,document_id,document_name,content,chunk_index,page_num"),
       spaceId,
+      companyId,
     )
       .in("document_id", docIds)
       .order("chunk_index", { ascending: true })
@@ -290,9 +292,9 @@ async function expandDocumentContext(
       const { data, error } = await scopeSpace(
         supabase
           .from("document_chunks")
-          .select("id,document_id,document_name,content,chunk_index,page_num")
-          .eq("user_id", userId),
+          .select("id,document_id,document_name,content,chunk_index,page_num"),
         spaceId,
+        companyId,
       ).or(orFilter);
       if (!error) {
         for (const n of (data || []) as any[]) {
@@ -689,7 +691,7 @@ function spreadsheetAnswerFromRows(question: string, chunks: RetrievedChunk[]): 
   return `Rows where **${column} = ${expected}**: **${matches.length}**\n\n| Row # | ${displayColumns.map(markdownCell).join(" | ")} |\n|---:|${displayColumns.map(() => "---").join("|")}|\n${sample || `| - | ${displayColumns.map(() => "-").join(" | ")} |`}\n\n${matches.length > 20 ? `_Showing first 20 matching rows._\n\n` : ""}📌 Source: ${source.document_name} | Chunk #${source.chunk_index}`;
 }
 
-async function spreadsheetAggregateAnswer(question: string, chunks: RetrievedChunk[], supabase: any, userId: string): Promise<string | null> {
+async function spreadsheetAggregateAnswer(question: string, chunks: RetrievedChunk[], supabase: any, companyId: string): Promise<string | null> {
   const q = question.toLowerCase();
   if (!/\b(rows?|columns?|cols?|kitni|kitne|count|total|how many|csv|excel|xlsx|xls|sheet)\b/i.test(q)) return null;
   const candidateDocIds = Array.from(new Set(chunks.filter((c) => /(^|\n)(Row\s+\d+\s*:|## Rows \(structured\)|Total rows:)/i.test(c.content)).map((c) => c.document_id))).slice(0, 2);
@@ -698,7 +700,7 @@ async function spreadsheetAggregateAnswer(question: string, chunks: RetrievedChu
   const { data, error } = await supabase
     .from("document_chunks")
     .select("id,document_id,document_name,content,chunk_index,page_num")
-    .eq("user_id", userId)
+    .eq("company_id", companyId)
     .in("document_id", candidateDocIds)
     .order("chunk_index", { ascending: true })
     .limit(5000);
@@ -844,7 +846,7 @@ function deterministicFallback(question: string, chunks: RetrievedChunk[]): stri
   return `${best}\n\n📌 Source: ${source.document_name} | Chunk #${source.chunk_index}`;
 }
 
-async function saveAssistantResponse(stream: ReadableStream<Uint8Array>, supabase: any, sessionId: string, userId: string) {
+async function saveAssistantResponse(stream: ReadableStream<Uint8Array>, supabase: any, sessionId: string, userId: string, companyId: string) {
   try {
     const reader = stream.getReader();
     const decoder = new TextDecoder();
@@ -869,7 +871,7 @@ async function saveAssistantResponse(stream: ReadableStream<Uint8Array>, supabas
         } catch {}
       }
     }
-    if (full.trim()) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId });
+    if (full.trim()) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId, company_id: companyId });
   } catch (error) {
     console.error("history save failed:", error);
   }
@@ -894,6 +896,7 @@ async function streamLongFormCompletion({
   supabase,
   sessionId,
   userId,
+  companyId,
 }: {
   baseMessages: Message[];
   maxTokens: number;
@@ -901,6 +904,7 @@ async function streamLongFormCompletion({
   supabase: any;
   sessionId: string | null;
   userId: string;
+  companyId: string;
 }): Promise<Response> {
   let saved = false;
   const stream = new ReadableStream<Uint8Array>({
@@ -976,7 +980,7 @@ async function streamLongFormCompletion({
         }
 
         if (sessionId && full.trim()) {
-          const { error } = await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId });
+          const { error } = await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: full, user_id: userId, company_id: companyId });
           if (error) console.error("history save failed:", error.message);
         }
         saved = true;
@@ -1026,6 +1030,21 @@ serve(async (req) => {
     }
     const userId = userData.user.id;
     const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
+
+    // Multi-tenant isolation: the company comes from the authenticated user's profile row.
+    const { data: profileRow } = await supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", userId)
+      .maybeSingle();
+    const companyId: string | null = (profileRow as any)?.company_id ?? null;
+    if (!companyId) {
+      return new Response(
+        JSON.stringify({ error: "Your account is not linked to a company yet. Please contact your administrator." }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const body = await req.json();
     const { messages, mode, sessionId, activeDocumentId, spaceId } = body || {};
     const safeMessages: Message[] = Array.isArray(messages) ? messages : [];
@@ -1069,7 +1088,7 @@ serve(async (req) => {
         : userQuery;
 
     if (sessionId && userQuery) {
-      await supabase.from("chat_history").insert({ session_id: sessionId, role: "user", message: userQuery, user_id: userId });
+      await supabase.from("chat_history").insert({ session_id: sessionId, role: "user", message: userQuery, user_id: userId, company_id: companyId });
     }
 
     const aiMessages: Message[] = [
@@ -1094,6 +1113,7 @@ serve(async (req) => {
             match_threshold: 0.0,
             match_count: 40,
             filter_space_id: activeSpaceId,
+            filter_company_id: companyId,
           });
           if (error) {
             console.error("match_document_chunks failed:", error.message);
@@ -1114,14 +1134,14 @@ serve(async (req) => {
 
       // Add literal field-match candidates so identity queries like "admit card kis person ka hai"
       // can still find chunks containing "Name / Roll No / Enrollment" even when those exact words are absent.
-      const keywordResults = await keywordFallbackSearch(supabase, userQuery, userId, activeSpaceId);
+      const keywordResults = await keywordFallbackSearch(supabase, companyId, userQuery, activeSpaceId);
       for (const raw of keywordResults) {
         const prev = seen.get(raw.id);
         if (!prev || (raw.hybridScore || 0) > (prev.hybridScore || 0)) seen.set(raw.id, raw);
       }
       // Also run keyword fallback on the contextualised query so follow-ups still pull the topic chunks.
       if (retrievalQuery !== userQuery) {
-        const ctxResults = await keywordFallbackSearch(supabase, retrievalQuery, userId, activeSpaceId);
+        const ctxResults = await keywordFallbackSearch(supabase, companyId, retrievalQuery, activeSpaceId);
         for (const raw of ctxResults) {
           const prev = seen.get(raw.id);
           if (!prev || (raw.hybridScore || 0) > (prev.hybridScore || 0)) seen.set(raw.id, raw);
@@ -1154,9 +1174,9 @@ serve(async (req) => {
           const { data: docChunks } = await scopeSpace(
             supabase
               .from("document_chunks")
-              .select("id,document_id,document_name,content,chunk_index,page_num")
-              .eq("user_id", userId),
+              .select("id,document_id,document_name,content,chunk_index,page_num"),
             activeSpaceId,
+            companyId,
           )
             .eq("document_id", preferredDocId)
             .order("chunk_index", { ascending: true })
@@ -1173,28 +1193,28 @@ serve(async (req) => {
         }
       }
 
-      chunks = await expandDocumentContext(supabase, userId, chunks, userQuery, activeSpaceId);
+      chunks = await expandDocumentContext(supabase, companyId, chunks, userQuery, activeSpaceId);
 
       console.log(
         JSON.stringify({ event: "retrieval", query: userQuery, retrievalQuery, variants, chunks: chunks.length }),
       );
 
       if (chunks.length > 0) {
-        const sheetAnswer = await spreadsheetAggregateAnswer(userQuery, chunks, supabase, userId);
+        const sheetAnswer = await spreadsheetAggregateAnswer(userQuery, chunks, supabase, companyId);
         if (sheetAnswer) {
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: sheetAnswer, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: sheetAnswer, user_id: userId, company_id: companyId });
           return sseTextResponse(sheetAnswer);
         }
 
         const posAnswer = positionAnswer(userQuery, chunks, previousUserTurns);
         if (posAnswer) {
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: posAnswer, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: posAnswer, user_id: userId, company_id: companyId });
           return sseTextResponse(posAnswer);
         }
 
         const exactAnswer = exactStructuredAnswer(userQuery, chunks);
         if (exactAnswer) {
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: exactAnswer, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: exactAnswer, user_id: userId, company_id: companyId });
           return sseTextResponse(exactAnswer);
         }
 
@@ -1227,6 +1247,7 @@ serve(async (req) => {
         supabase,
         sessionId: sessionId || null,
         userId,
+        companyId,
       });
     }
 
@@ -1255,7 +1276,7 @@ serve(async (req) => {
               similarity: 0,
             } as RetrievedChunk));
           const fallbackText = deterministicFallback(userQuery, fallbackChunks);
-          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: fallbackText, user_id: userId });
+          if (sessionId) await supabase.from("chat_history").insert({ session_id: sessionId, role: "assistant", message: fallbackText, user_id: userId, company_id: companyId });
           return sseTextResponse(fallbackText);
         }
       }
@@ -1274,7 +1295,7 @@ serve(async (req) => {
     if (!response.body) throw new Error("AI response stream missing");
 
     const [clientStream, historyStream] = response.body.tee();
-    if (sessionId) saveAssistantResponse(historyStream, supabase, sessionId, userId);
+    if (sessionId) saveAssistantResponse(historyStream, supabase, sessionId, userId, companyId);
 
     return new Response(clientStream, { headers: { ...corsHeaders, "Content-Type": "text/event-stream" } });
   } catch (error) {
