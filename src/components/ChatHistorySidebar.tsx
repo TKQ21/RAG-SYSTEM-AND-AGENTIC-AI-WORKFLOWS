@@ -102,7 +102,7 @@ export function ChatHistorySidebar({ currentSessionId, onSelectSession, isOpen, 
     if (!uid) return;
     const { error } = await supabase
       .from("chat_sessions")
-      .upsert({ user_id: uid, session_id: sessionId, title }, { onConflict: "user_id,session_id" });
+      .upsert({ user_id: uid, session_id: sessionId, title } as any, { onConflict: "user_id,session_id" });
     if (error) {
       console.error("rename failed", error);
       return;
