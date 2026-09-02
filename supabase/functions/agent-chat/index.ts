@@ -260,6 +260,7 @@ async function expandDocumentContext(
         .from("document_chunks")
         .select("id,document_id,document_name,content,chunk_index,page_num"),
       spaceId,
+      companyId,
     )
       .in("document_id", docIds)
       .order("chunk_index", { ascending: true })
@@ -291,9 +292,9 @@ async function expandDocumentContext(
       const { data, error } = await scopeSpace(
         supabase
           .from("document_chunks")
-          .select("id,document_id,document_name,content,chunk_index,page_num")
-          .eq("user_id", userId),
+          .select("id,document_id,document_name,content,chunk_index,page_num"),
         spaceId,
+        companyId,
       ).or(orFilter);
       if (!error) {
         for (const n of (data || []) as any[]) {
@@ -1173,8 +1174,7 @@ serve(async (req) => {
           const { data: docChunks } = await scopeSpace(
             supabase
               .from("document_chunks")
-              .select("id,document_id,document_name,content,chunk_index,page_num")
-              ,
+              .select("id,document_id,document_name,content,chunk_index,page_num"),
             activeSpaceId,
             companyId,
           )
