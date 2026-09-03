@@ -26,11 +26,14 @@ export function useCompany(userId: string | null) {
     }
     setLoading(true);
     (async () => {
+      // Ensure a tenant profile exists (resolved server-side from the verified email).
+      await (supabase as any).rpc("provision_my_profile");
       const { data } = await (supabase as any).rpc("my_company");
       if (cancelled) return;
       setCompany((data as Company) || null);
       setLoading(false);
     })();
+
     return () => { cancelled = true; };
   }, [userId]);
 
