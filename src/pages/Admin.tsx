@@ -172,7 +172,7 @@ export default function Admin() {
 
           {/* Tabs */}
           <div className="flex flex-wrap gap-1.5 rounded-xl border border-border/60 bg-card/40 p-1.5">
-            {TABS.map((t) => (
+            {(elevated ? [...TABS, { id: "companies" as Tab, label: "Companies" }] : TABS).map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
@@ -186,6 +186,7 @@ export default function Admin() {
               </button>
             ))}
           </div>
+
 
           {tab === "overview" && (
             <>
