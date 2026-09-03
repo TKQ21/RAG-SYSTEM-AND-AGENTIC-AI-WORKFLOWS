@@ -40,8 +40,10 @@ const Index = () => {
 };
 
 function MainApp({ userId, userEmail }: { userId: string; userEmail: string }) {
+  useCompany(userId);
   const { spaces, activeSpaceId, setActiveSpaceId } = useSpaces(userId);
   const { isAdmin } = useRole(userId);
+
   const {
     messages, isProcessing, currentSteps, mode, setMode,
     documents, sendMessage, uploadDocument, removeDocument,
