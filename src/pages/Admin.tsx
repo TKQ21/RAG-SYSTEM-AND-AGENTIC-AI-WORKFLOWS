@@ -11,6 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { AdminPasswordGate } from "@/components/AdminPasswordGate";
 import { SpaceManager } from "@/components/admin/SpaceManager";
 import { AdminEmails } from "@/components/admin/AdminEmails";
+import { CompanyManager } from "@/components/admin/CompanyManager";
+
 import { VectorStoreSettings } from "@/components/VectorStoreSettings";
 import { formatDate, formatDateTime, formatBytes } from "@/lib/format";
 
