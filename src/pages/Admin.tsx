@@ -134,9 +134,11 @@ export default function Admin() {
   }
 
   return (
-    <AdminPasswordGate>
+    <AdminPasswordGate accountEmail={user.email || ""}>
+      {(elevated) => (
       <div className="min-h-full bg-background px-4 py-6 md:px-8">
         <div className="mx-auto max-w-6xl space-y-5">
+
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
