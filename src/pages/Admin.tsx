@@ -11,6 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { AdminPasswordGate } from "@/components/AdminPasswordGate";
 import { SpaceManager } from "@/components/admin/SpaceManager";
 import { AdminEmails } from "@/components/admin/AdminEmails";
+import { CompanyManager } from "@/components/admin/CompanyManager";
+
 import { VectorStoreSettings } from "@/components/VectorStoreSettings";
 import { formatDate, formatDateTime, formatBytes } from "@/lib/format";
 
@@ -27,7 +29,7 @@ interface GlobalDocRow {
   chunk_count: number; size: number; created_at: string;
 }
 
-type Tab = "overview" | "spaces" | "users" | "logs" | "settings";
+type Tab = "overview" | "spaces" | "users" | "logs" | "settings" | "companies";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
@@ -134,9 +136,11 @@ export default function Admin() {
   }
 
   return (
-    <AdminPasswordGate>
+    <AdminPasswordGate accountEmail={user.email || ""}>
+      {(elevated) => (
       <div className="min-h-full bg-background px-4 py-6 md:px-8">
         <div className="mx-auto max-w-6xl space-y-5">
+
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -170,7 +174,7 @@ export default function Admin() {
 
           {/* Tabs */}
           <div className="flex flex-wrap gap-1.5 rounded-xl border border-border/60 bg-card/40 p-1.5">
-            {TABS.map((t) => (
+            {(elevated ? [...TABS, { id: "companies" as Tab, label: "Companies" }] : TABS).map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
@@ -184,6 +188,7 @@ export default function Admin() {
               </button>
             ))}
           </div>
+
 
           {tab === "overview" && (
             <>
@@ -373,10 +378,14 @@ export default function Admin() {
               </div>
             </div>
           )}
+
+          {tab === "companies" && elevated && <CompanyManager />}
         </div>
       </div>
+      )}
     </AdminPasswordGate>
   );
+
 }
 
 function StatCard({

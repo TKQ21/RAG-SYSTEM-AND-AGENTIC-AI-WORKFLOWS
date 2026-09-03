@@ -9,6 +9,8 @@ import { IntroAnimation } from "@/components/IntroAnimation";
 import { useAuth } from "@/hooks/useAuth";
 import { useSpaces } from "@/hooks/useSpaces";
 import { useRole } from "@/hooks/useRole";
+import { useCompany } from "@/hooks/useCompany";
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -40,8 +42,10 @@ const Index = () => {
 };
 
 function MainApp({ userId, userEmail }: { userId: string; userEmail: string }) {
+  useCompany(userId);
   const { spaces, activeSpaceId, setActiveSpaceId } = useSpaces(userId);
   const { isAdmin } = useRole(userId);
+
   const {
     messages, isProcessing, currentSteps, mode, setMode,
     documents, sendMessage, uploadDocument, removeDocument,
