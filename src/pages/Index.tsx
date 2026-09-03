@@ -9,6 +9,8 @@ import { IntroAnimation } from "@/components/IntroAnimation";
 import { useAuth } from "@/hooks/useAuth";
 import { useSpaces } from "@/hooks/useSpaces";
 import { useRole } from "@/hooks/useRole";
+import { useCompany } from "@/hooks/useCompany";
+
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
