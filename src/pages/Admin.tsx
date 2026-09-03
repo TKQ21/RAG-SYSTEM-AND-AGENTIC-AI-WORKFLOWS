@@ -375,10 +375,14 @@ export default function Admin() {
               </div>
             </div>
           )}
+
+          {tab === "companies" && elevated && <CompanyManager />}
         </div>
       </div>
+      )}
     </AdminPasswordGate>
   );
+
 }
 
 function StatCard({
