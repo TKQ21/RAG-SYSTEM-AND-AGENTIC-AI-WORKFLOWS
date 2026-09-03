@@ -27,7 +27,7 @@ interface GlobalDocRow {
   chunk_count: number; size: number; created_at: string;
 }
 
-type Tab = "overview" | "spaces" | "users" | "logs" | "settings";
+type Tab = "overview" | "spaces" | "users" | "logs" | "settings" | "companies";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
