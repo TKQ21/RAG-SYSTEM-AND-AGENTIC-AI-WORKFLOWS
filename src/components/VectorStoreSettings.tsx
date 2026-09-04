@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Database, Check, KeyRound } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 export type VectorProvider = "pgvector" | "pinecone" | "qdrant" | "chroma" | "faiss" | "milvus";
 
@@ -9,6 +10,11 @@ interface ProviderInfo {
   label: string;
   detail: string;
   needsKey: boolean;
+}
+
+interface ProviderStatus {
+  pinecone: boolean;
+  qdrant: boolean;
 }
 
 const PROVIDERS: ProviderInfo[] = [
@@ -24,17 +30,24 @@ const STORAGE_KEY = "nexus_vector_provider";
 
 export function VectorStoreSettings() {
   const [selected, setSelected] = useState<VectorProvider>("pgvector");
+  const [status, setStatus] = useState<ProviderStatus>({ pinecone: false, qdrant: false });
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY) as VectorProvider | null;
     if (saved) setSelected(saved);
+    supabase.functions.invoke("vector-provider-status", { body: {} }).then(({ data }) => {
+      if (data?.providers) setStatus(data.providers as ProviderStatus);
+    });
   }, []);
 
   const choose = (provider: ProviderInfo) => {
     setSelected(provider.id);
     localStorage.setItem(STORAGE_KEY, provider.id);
     if (provider.needsKey) {
-      toast.info(`${provider.label} selected — credentials required before queries route there. pgvector stays active meanwhile.`);
+      const configured = provider.id === "pinecone" ? status.pinecone : provider.id === "qdrant" ? status.qdrant : false;
+      toast.info(configured
+        ? `${provider.label} credential is secured. Provider endpoint/index configuration is still required; pgvector stays active.`
+        : `${provider.label} selected — credentials required before queries route there. pgvector stays active meanwhile.`);
     } else {
       toast.success("pgvector is active for retrieval.");
     }
@@ -67,6 +80,9 @@ export function VectorStoreSettings() {
                 <span className="text-xs font-semibold text-foreground">{p.label}</span>
                 {active && <Check className="h-3.5 w-3.5 text-neon-cyan" />}
                 {p.needsKey && <KeyRound className="ml-auto h-3 w-3 text-neon-yellow/70" />}
+                {((p.id === "pinecone" && status.pinecone) || (p.id === "qdrant" && status.qdrant)) && (
+                  <span className="font-mono text-[9px] uppercase text-neon-green">secured</span>
+                )}
               </div>
               <div className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{p.detail}</div>
             </button>

@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { Lock, KeyRound, ShieldCheck, LogOut, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 
 const PASS_KEY = "nexus_admin_password";
 const UNLOCK_KEY = "nexus_admin_unlocked";
@@ -19,6 +18,8 @@ export function setAdminPassword(next: string) {
 interface Props {
   /** Email of the signed-in account (used to match the entered email). */
   accountEmail: string;
+  /** Resolved from the authenticated user's database role, never from the entered email. */
+  elevatedAccess: boolean;
   /** Rendered once unlocked. `elevated` is true only for a verified top-level account. */
   children: (elevated: boolean) => React.ReactNode;
 }
@@ -28,7 +29,7 @@ interface Props {
  * plus the admin password unlocks the panel; the elevated (multi-company) view
  * is unlocked only when the backend also confirms the top-level role.
  */
-export function AdminPasswordGate({ accountEmail, children }: Props) {
+export function AdminPasswordGate({ accountEmail, elevatedAccess, children }: Props) {
   const navigate = useNavigate();
   const [unlocked, setUnlocked] = useState(false);
   const [elevated, setElevated] = useState(false);
@@ -52,19 +53,12 @@ export function AdminPasswordGate({ accountEmail, children }: Props) {
       return;
     }
     setBusy(true);
-    let top = false;
-    try {
-      const { data } = await (supabase as any).rpc("is_super_admin");
-      top = data === true;
-    } catch {
-      top = false;
-    }
     sessionStorage.setItem(UNLOCK_KEY, "1");
-    setElevated(top);
+    setElevated(elevatedAccess);
     setUnlocked(true);
     setValue("");
     setBusy(false);
-  }, [busy, email, value, accountEmail]);
+  }, [busy, email, value, accountEmail, elevatedAccess]);
 
   if (unlocked) {
     return (
