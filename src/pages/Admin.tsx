@@ -41,7 +41,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 export default function Admin() {
   const { user, loading } = useAuth();
-  const { isAdmin, loading: roleLoading } = useRole(user?.id ?? null);
+  const { isAdmin, isSuperAdmin, loading: roleLoading } = useRole(user?.id ?? null);
 
   const [tab, setTab] = useState<Tab>("overview");
   const [userRows, setUserRows] = useState<UserOverviewRow[]>([]);
@@ -136,7 +136,7 @@ export default function Admin() {
   }
 
   return (
-    <AdminPasswordGate accountEmail={user.email || ""}>
+    <AdminPasswordGate accountEmail={user.email || ""} elevatedAccess={isSuperAdmin}>
       {(elevated) => (
       <div className="min-h-full bg-background px-4 py-6 md:px-8">
         <div className="mx-auto max-w-6xl space-y-5">
@@ -174,7 +174,7 @@ export default function Admin() {
 
           {/* Tabs */}
           <div className="flex flex-wrap gap-1.5 rounded-xl border border-border/60 bg-card/40 p-1.5">
-            {(elevated ? [...TABS, { id: "companies" as Tab, label: "Companies" }] : TABS).map((t) => (
+            {TABS.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
@@ -187,6 +187,21 @@ export default function Admin() {
                 {t.label}
               </button>
             ))}
+            {elevated && (
+              <button
+                type="button"
+                aria-label="Open company management"
+                title="Company management"
+                onClick={() => setTab("companies")}
+                className={`ml-auto flex h-7 w-7 items-center justify-center rounded-lg border text-[11px] font-bold transition-all ${
+                  tab === "companies"
+                    ? "border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan"
+                    : "border-border text-muted-foreground hover:border-neon-cyan/40 hover:text-neon-cyan"
+                }`}
+              >
+                S
+              </button>
+            )}
           </div>
 
 
