@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Building2, Plus, RefreshCw, Power, Globe, Users, ShieldCheck } from "lucide-react";
+import { Building2, Plus, RefreshCw, Power, Globe, Users, ShieldCheck, KeyRound, FileText, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/format";
@@ -32,9 +32,11 @@ export function CompanyManager() {
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [members, setMembers] = useState<Record<string, CompanyUserRow[]>>({});
+  const [activity, setActivity] = useState<Record<string, { documents: any[]; queries: any[] }>>({});
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [domain, setDomain] = useState("");
+  const [password, setPassword] = useState("");
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -52,24 +54,40 @@ export function CompanyManager() {
     setMembers((m) => ({ ...m, [companyId]: (data as CompanyUserRow[]) || [] }));
   };
 
+  const loadActivity = async (companyId: string) => {
+    const { data, error } = await api().rpc("super_admin_company_activity", { _company_id: companyId, _limit: 50 });
+    if (error) { toast.error(error.message); return; }
+    setActivity((a) => ({ ...a, [companyId]: (data as any) || { documents: [], queries: [] } }));
+  };
+
   const toggleOpen = async (companyId: string) => {
     if (openId === companyId) { setOpenId(null); return; }
     setOpenId(companyId);
     if (!members[companyId]) await loadUsers(companyId);
+    if (!activity[companyId]) await loadActivity(companyId);
   };
 
   const create = async () => {
     if (!name.trim() || !code.trim()) { toast.error("Name and access code are required"); return; }
-    const { error } = await api().rpc("super_admin_create_company", {
+    if (password.trim().length < 6) { toast.error("Admin password must be at least 6 characters"); return; }
+    const { error } = await api().rpc("super_admin_create_company_full", {
       _name: name.trim(),
       _code: code.trim().toUpperCase(),
       _domain: domain.trim() ? domain.trim().toLowerCase() : null,
+      _password: password.trim(),
     });
     if (error) { toast.error(error.message); return; }
     toast.success("Company created");
-    setName(""); setCode(""); setDomain("");
+    setName(""); setCode(""); setDomain(""); setPassword("");
     load();
   };
+
+  const setCompanyPassword = async (id: string, value: string) => {
+    const { error } = await api().rpc("super_admin_set_company_password", { _company_id: id, _password: value });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Company admin password updated");
+  };
+
 
   const setStatus = async (id: string, status: string) => {
     const { error } = await api().rpc("super_admin_set_company_status", { _company_id: id, _status: status });
@@ -137,6 +155,14 @@ export function CompanyManager() {
             placeholder="Email domain (optional)"
             className="min-w-[160px] rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-neon-purple/50"
           />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Company admin password"
+            className="min-w-[170px] rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-neon-green/50"
+          />
+
           <button
             onClick={create}
             className="flex items-center gap-1.5 rounded-lg border border-neon-pink/40 bg-neon-pink/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-pink hover:bg-neon-pink/20"
@@ -191,7 +217,12 @@ export function CompanyManager() {
                       <Power className="h-3 w-3" /> {c.status === "active" ? "Suspend" : "Activate"}
                     </button>
                     <DomainEditor onSave={(v) => setCompanyDomain(c.id, v)} />
+                    <PasswordEditor onSave={(v) => setCompanyPassword(c.id, v)} />
                   </div>
+
+                  <ActivityPanel data={activity[c.id]} />
+
+
 
                   <div>
                     <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-purple">
@@ -262,6 +293,68 @@ function DomainEditor({ onSave }: { onSave: (value: string) => void }) {
       >
         Save
       </button>
+    </div>
+  );
+}
+
+function PasswordEditor({ onSave }: { onSave: (value: string) => void }) {
+  const [value, setValue] = useState("");
+  return (
+    <div className="flex items-center gap-1.5">
+      <KeyRound className="h-3 w-3 text-neon-green" />
+      <input
+        type="password"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="new admin password"
+        className="w-[170px] rounded-lg border border-border bg-background px-2 py-1 text-[11px] text-foreground outline-none focus:border-neon-green/50"
+      />
+      <button
+        onClick={() => { onSave(value); setValue(""); }}
+        className="rounded-lg border border-neon-green/40 bg-neon-green/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neon-green"
+      >
+        Save
+      </button>
+    </div>
+  );
+}
+
+function ActivityPanel({ data }: { data?: { documents: any[]; queries: any[] } }) {
+  if (!data) return null;
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <div className="rounded-lg border border-border/40 bg-background/40 p-2.5">
+        <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-pink">
+          <FileText className="h-3 w-3" /> Uploads ({data.documents?.length || 0})
+        </div>
+        <ul className="max-h-48 space-y-1 overflow-y-auto">
+          {(data.documents || []).map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-foreground">{d.name}</span>
+              <span className="font-mono">{d.chunk_count} chunks</span>
+              <span className="truncate font-mono text-neon-cyan">{d.email || "—"}</span>
+              <span className="font-mono">{formatDate(d.created_at)}</span>
+            </li>
+          ))}
+          {(data.documents || []).length === 0 && <li className="text-[10px] text-muted-foreground">No uploads yet.</li>}
+        </ul>
+      </div>
+      <div className="rounded-lg border border-border/40 bg-background/40 p-2.5">
+        <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-cyan">
+          <Search className="h-3 w-3" /> Questions ({data.queries?.length || 0})
+        </div>
+        <ul className="max-h-48 space-y-1 overflow-y-auto">
+          {(data.queries || []).map((q) => (
+            <li key={q.id} className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-foreground">{q.query}</span>
+              <span className="truncate font-mono text-neon-cyan">{q.email || "—"}</span>
+              <span className="font-mono">{q.latency_ms} ms</span>
+              <span className="font-mono">{formatDate(q.created_at)}</span>
+            </li>
+          ))}
+          {(data.queries || []).length === 0 && <li className="text-[10px] text-muted-foreground">No questions yet.</li>}
+        </ul>
+      </div>
     </div>
   );
 }

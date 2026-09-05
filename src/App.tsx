@@ -7,6 +7,8 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
 import Admin from "./pages/Admin";
+import SuperAdmin from "./pages/SuperAdmin";
+
 
 const queryClient = new QueryClient();
 
@@ -20,6 +22,8 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/super" element={<SuperAdmin />} />
+
           {/* Knowledge sources & spaces are admin-only now — they live inside /admin */}
           <Route path="/knowledge" element={<Navigate to="/admin" replace />} />
           <Route path="/spaces" element={<Navigate to="/admin" replace />} />

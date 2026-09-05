@@ -203,9 +203,21 @@ export default function Auth() {
             </button>
           </form>
 
-          <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-wider text-muted-foreground/70">
-            Each session is private · Row-level isolation enforced
-          </p>
+          <div className="mt-4 flex items-center justify-center gap-2">
+            <p className="text-center font-mono text-[10px] uppercase tracking-wider text-muted-foreground/70">
+              Each session is private · Row-level isolation enforced
+            </p>
+            <button
+              type="button"
+              aria-label="Control room"
+              title="Control room"
+              onClick={() => navigate("/super")}
+              className="flex h-5 w-5 items-center justify-center rounded-md border border-border/60 text-[10px] font-bold text-muted-foreground/60 transition-all hover:border-neon-cyan/50 hover:text-neon-cyan"
+            >
+              S
+            </button>
+          </div>
+
         </div>
       </motion.div>
     </div>
