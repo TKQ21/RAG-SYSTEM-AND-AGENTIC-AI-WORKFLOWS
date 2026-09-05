@@ -11,7 +11,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { AdminPasswordGate } from "@/components/AdminPasswordGate";
 import { SpaceManager } from "@/components/admin/SpaceManager";
 import { AdminEmails } from "@/components/admin/AdminEmails";
-import { CompanyManager } from "@/components/admin/CompanyManager";
 
 import { VectorStoreSettings } from "@/components/VectorStoreSettings";
 import { formatDate, formatDateTime, formatBytes } from "@/lib/format";
@@ -29,7 +28,7 @@ interface GlobalDocRow {
   chunk_count: number; size: number; created_at: string;
 }
 
-type Tab = "overview" | "spaces" | "users" | "logs" | "settings" | "companies";
+type Tab = "overview" | "spaces" | "users" | "logs" | "settings";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
@@ -41,7 +40,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 export default function Admin() {
   const { user, loading } = useAuth();
-  const { isAdmin, isSuperAdmin, loading: roleLoading } = useRole(user?.id ?? null);
+  const { isAdmin, loading: roleLoading } = useRole(user?.id ?? null);
 
   const [tab, setTab] = useState<Tab>("overview");
   const [userRows, setUserRows] = useState<UserOverviewRow[]>([]);
@@ -136,7 +135,7 @@ export default function Admin() {
   }
 
   return (
-    <AdminPasswordGate accountEmail={user.email || ""} elevatedAccess={isSuperAdmin}>
+    <AdminPasswordGate accountEmail={user.email || ""} elevatedAccess={false}>
       {(elevated) => (
       <div className="min-h-full bg-background px-4 py-6 md:px-8">
         <div className="mx-auto max-w-6xl space-y-5">
@@ -187,21 +186,6 @@ export default function Admin() {
                 {t.label}
               </button>
             ))}
-            {elevated && (
-              <button
-                type="button"
-                aria-label="Open company management"
-                title="Company management"
-                onClick={() => setTab("companies")}
-                className={`ml-auto flex h-7 w-7 items-center justify-center rounded-lg border text-[11px] font-bold transition-all ${
-                  tab === "companies"
-                    ? "border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan"
-                    : "border-border text-muted-foreground hover:border-neon-cyan/40 hover:text-neon-cyan"
-                }`}
-              >
-                S
-              </button>
-            )}
           </div>
 
 
