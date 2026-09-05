@@ -155,6 +155,14 @@ export function CompanyManager() {
             placeholder="Email domain (optional)"
             className="min-w-[160px] rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-neon-purple/50"
           />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Company admin password"
+            className="min-w-[170px] rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-neon-green/50"
+          />
+
           <button
             onClick={create}
             className="flex items-center gap-1.5 rounded-lg border border-neon-pink/40 bg-neon-pink/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-pink hover:bg-neon-pink/20"
