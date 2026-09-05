@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Building2, Plus, RefreshCw, Power, Globe, Users, ShieldCheck } from "lucide-react";
+import { Building2, Plus, RefreshCw, Power, Globe, Users, ShieldCheck, KeyRound, FileText, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/format";
@@ -293,6 +293,68 @@ function DomainEditor({ onSave }: { onSave: (value: string) => void }) {
       >
         Save
       </button>
+    </div>
+  );
+}
+
+function PasswordEditor({ onSave }: { onSave: (value: string) => void }) {
+  const [value, setValue] = useState("");
+  return (
+    <div className="flex items-center gap-1.5">
+      <KeyRound className="h-3 w-3 text-neon-green" />
+      <input
+        type="password"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="new admin password"
+        className="w-[170px] rounded-lg border border-border bg-background px-2 py-1 text-[11px] text-foreground outline-none focus:border-neon-green/50"
+      />
+      <button
+        onClick={() => { onSave(value); setValue(""); }}
+        className="rounded-lg border border-neon-green/40 bg-neon-green/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neon-green"
+      >
+        Save
+      </button>
+    </div>
+  );
+}
+
+function ActivityPanel({ data }: { data?: { documents: any[]; queries: any[] } }) {
+  if (!data) return null;
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <div className="rounded-lg border border-border/40 bg-background/40 p-2.5">
+        <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-pink">
+          <FileText className="h-3 w-3" /> Uploads ({data.documents?.length || 0})
+        </div>
+        <ul className="max-h-48 space-y-1 overflow-y-auto">
+          {(data.documents || []).map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-foreground">{d.name}</span>
+              <span className="font-mono">{d.chunk_count} chunks</span>
+              <span className="truncate font-mono text-neon-cyan">{d.email || "—"}</span>
+              <span className="font-mono">{formatDate(d.created_at)}</span>
+            </li>
+          ))}
+          {(data.documents || []).length === 0 && <li className="text-[10px] text-muted-foreground">No uploads yet.</li>}
+        </ul>
+      </div>
+      <div className="rounded-lg border border-border/40 bg-background/40 p-2.5">
+        <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-cyan">
+          <Search className="h-3 w-3" /> Questions ({data.queries?.length || 0})
+        </div>
+        <ul className="max-h-48 space-y-1 overflow-y-auto">
+          {(data.queries || []).map((q) => (
+            <li key={q.id} className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-foreground">{q.query}</span>
+              <span className="truncate font-mono text-neon-cyan">{q.email || "—"}</span>
+              <span className="font-mono">{q.latency_ms} ms</span>
+              <span className="font-mono">{formatDate(q.created_at)}</span>
+            </li>
+          ))}
+          {(data.queries || []).length === 0 && <li className="text-[10px] text-muted-foreground">No questions yet.</li>}
+        </ul>
+      </div>
     </div>
   );
 }
