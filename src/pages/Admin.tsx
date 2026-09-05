@@ -136,7 +136,7 @@ export default function Admin() {
 
   return (
     <AdminPasswordGate accountEmail={user.email || ""} elevatedAccess={false}>
-      {(elevated) => (
+      {() => (
       <div className="min-h-full bg-background px-4 py-6 md:px-8">
         <div className="mx-auto max-w-6xl space-y-5">
 
@@ -378,7 +378,6 @@ export default function Admin() {
             </div>
           )}
 
-          {tab === "companies" && elevated && <CompanyManager />}
         </div>
       </div>
       )}
