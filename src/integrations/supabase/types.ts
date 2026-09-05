@@ -133,6 +133,7 @@ export type Database = {
       }
       companies: {
         Row: {
+          admin_password_hash: string | null
           company_code: string
           company_name: string
           created_at: string
@@ -142,6 +143,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          admin_password_hash?: string | null
           company_code: string
           company_name: string
           created_at?: string
@@ -151,6 +153,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          admin_password_hash?: string | null
           company_code?: string
           company_name?: string
           created_at?: string
@@ -595,6 +598,7 @@ export type Database = {
         }[]
       }
       my_company: { Args: never; Returns: Json }
+      my_company_has_admin_password: { Args: never; Returns: boolean }
       provision_my_profile: { Args: never; Returns: Json }
       same_company: { Args: { _user_id: string }; Returns: boolean }
       set_user_role: {
@@ -630,6 +634,10 @@ export type Database = {
           user_count: number
         }[]
       }
+      super_admin_company_activity: {
+        Args: { _company_id: string; _limit?: number }
+        Returns: Json
+      }
       super_admin_company_users: {
         Args: { _company_id: string }
         Returns: {
@@ -644,8 +652,21 @@ export type Database = {
         Args: { _code: string; _domain?: string; _name: string }
         Returns: string
       }
+      super_admin_create_company_full: {
+        Args: {
+          _code: string
+          _domain: string
+          _name: string
+          _password: string
+        }
+        Returns: string
+      }
       super_admin_set_company_domain: {
         Args: { _company_id: string; _domain: string }
+        Returns: undefined
+      }
+      super_admin_set_company_password: {
+        Args: { _company_id: string; _password: string }
         Returns: undefined
       }
       super_admin_set_company_status: {
@@ -661,6 +682,10 @@ export type Database = {
         Returns: undefined
       }
       sync_my_admin_role: { Args: never; Returns: boolean }
+      verify_company_admin_password: {
+        Args: { _company_name: string; _password: string }
+        Returns: boolean
+      }
       verify_company_code: { Args: { _code: string }; Returns: boolean }
     }
     Enums: {
