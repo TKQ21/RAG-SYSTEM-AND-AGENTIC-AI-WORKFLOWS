@@ -22,6 +22,8 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/super" element={<SuperAdmin />} />
+
           {/* Knowledge sources & spaces are admin-only now — they live inside /admin */}
           <Route path="/knowledge" element={<Navigate to="/admin" replace />} />
           <Route path="/spaces" element={<Navigate to="/admin" replace />} />
