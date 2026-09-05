@@ -217,7 +217,12 @@ export function CompanyManager() {
                       <Power className="h-3 w-3" /> {c.status === "active" ? "Suspend" : "Activate"}
                     </button>
                     <DomainEditor onSave={(v) => setCompanyDomain(c.id, v)} />
+                    <PasswordEditor onSave={(v) => setCompanyPassword(c.id, v)} />
                   </div>
+
+                  <ActivityPanel data={activity[c.id]} />
+
+
 
                   <div>
                     <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neon-purple">
