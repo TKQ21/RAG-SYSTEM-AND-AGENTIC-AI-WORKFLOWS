@@ -32,9 +32,11 @@ export function CompanyManager() {
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [members, setMembers] = useState<Record<string, CompanyUserRow[]>>({});
+  const [activity, setActivity] = useState<Record<string, { documents: any[]; queries: any[] }>>({});
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [domain, setDomain] = useState("");
+  const [password, setPassword] = useState("");
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -52,24 +54,40 @@ export function CompanyManager() {
     setMembers((m) => ({ ...m, [companyId]: (data as CompanyUserRow[]) || [] }));
   };
 
+  const loadActivity = async (companyId: string) => {
+    const { data, error } = await api().rpc("super_admin_company_activity", { _company_id: companyId, _limit: 50 });
+    if (error) { toast.error(error.message); return; }
+    setActivity((a) => ({ ...a, [companyId]: (data as any) || { documents: [], queries: [] } }));
+  };
+
   const toggleOpen = async (companyId: string) => {
     if (openId === companyId) { setOpenId(null); return; }
     setOpenId(companyId);
     if (!members[companyId]) await loadUsers(companyId);
+    if (!activity[companyId]) await loadActivity(companyId);
   };
 
   const create = async () => {
     if (!name.trim() || !code.trim()) { toast.error("Name and access code are required"); return; }
-    const { error } = await api().rpc("super_admin_create_company", {
+    if (password.trim().length < 6) { toast.error("Admin password must be at least 6 characters"); return; }
+    const { error } = await api().rpc("super_admin_create_company_full", {
       _name: name.trim(),
       _code: code.trim().toUpperCase(),
       _domain: domain.trim() ? domain.trim().toLowerCase() : null,
+      _password: password.trim(),
     });
     if (error) { toast.error(error.message); return; }
     toast.success("Company created");
-    setName(""); setCode(""); setDomain("");
+    setName(""); setCode(""); setDomain(""); setPassword("");
     load();
   };
+
+  const setCompanyPassword = async (id: string, value: string) => {
+    const { error } = await api().rpc("super_admin_set_company_password", { _company_id: id, _password: value });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Company admin password updated");
+  };
+
 
   const setStatus = async (id: string, status: string) => {
     const { error } = await api().rpc("super_admin_set_company_status", { _company_id: id, _status: status });
