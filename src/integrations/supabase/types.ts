@@ -332,6 +332,27 @@ export type Database = {
           },
         ]
       }
+      platform_settings: {
+        Row: {
+          created_at: string
+          key: string
+          updated_at: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           company_id: string
@@ -560,6 +581,11 @@ export type Database = {
         Args: { _space_id: string; _user_id: string }
         Returns: boolean
       }
+      control_room_set_password: {
+        Args: { _password: string }
+        Returns: undefined
+      }
+      control_room_unlock: { Args: { _password: string }; Returns: boolean }
       current_company_id: { Args: never; Returns: string }
       delete_document: { Args: { _document_id: string }; Returns: boolean }
       has_role: {
