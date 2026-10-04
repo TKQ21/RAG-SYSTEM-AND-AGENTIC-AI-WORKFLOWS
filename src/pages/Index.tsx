@@ -59,6 +59,7 @@ function MainApp({ userId, userEmail }: { userId: string; userEmail: string }) {
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     toast.success("Signed out");
+    window.location.href = "/auth";
   };
 
   return (
