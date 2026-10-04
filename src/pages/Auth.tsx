@@ -57,6 +57,7 @@ export default function Auth() {
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
+        extraParams: { prompt: "select_account" },
       });
       if (result.error) throw result.error instanceof Error ? result.error : new Error(String(result.error));
       // if redirected, browser will navigate away
