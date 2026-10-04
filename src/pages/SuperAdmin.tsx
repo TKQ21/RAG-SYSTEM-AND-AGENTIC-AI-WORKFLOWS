@@ -23,10 +23,17 @@ export default function SuperAdmin() {
     if (busy) return;
     if (!password.trim()) { toast.error("Enter the control room password"); return; }
     setBusy(true);
-    const { data, error } = await (supabase as any).rpc("control_room_unlock", { _password: password.trim() });
+    const { data, error } = await supabase.functions.invoke("control-room-login", { body: { password: password.trim() } });
+    if (error || !data?.token_hash) {
+      setBusy(false);
+      let msg = "Wrong password";
+      try { const b = await (error as any)?.context?.json?.(); if (b?.error) msg = b.error; } catch { /* ignore */ }
+      toast.error(msg);
+      return;
+    }
+    const { error: vErr } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
     setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    if (data !== true) { toast.error("Wrong password"); return; }
+    if (vErr) { toast.error(vErr.message); return; }
     setPassword("");
     setUnlocked(true);
     toast.success("Control room unlocked");
@@ -40,16 +47,15 @@ export default function SuperAdmin() {
     toast.success("Control room password updated");
   };
 
-  if (loading || roleLoading) {
+  if (loading || (user && roleLoading)) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-neon-cyan border-t-transparent" />
       </div>
     );
   }
-  if (!user) return <Navigate to="/auth" replace />;
 
-  if (!unlocked && !isSuperAdmin) {
+  if (!(unlocked && user) && !isSuperAdmin) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="w-full max-w-sm rounded-2xl border border-neon-cyan/25 bg-card/60 p-6">
