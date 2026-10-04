@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { ArrowLeft, Building2, KeyRound, Lock } from "lucide-react";
+import { Building2, KeyRound, Lock, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useRole } from "@/hooks/useRole";
@@ -81,9 +80,6 @@ export default function SuperAdmin() {
           >
             {busy ? "Verifying…" : "Unlock"}
           </button>
-          <Link to="/auth" className="mt-4 flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground hover:text-neon-cyan">
-            <ArrowLeft className="h-3 w-3" /> Back
-          </Link>
         </div>
       </div>
     );
@@ -94,12 +90,12 @@ export default function SuperAdmin() {
       <div className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              className="flex items-center gap-1.5 rounded-lg border border-neon-cyan/30 bg-card/70 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-neon-cyan transition-all hover:bg-neon-cyan/10"
+            <button
+              onClick={async () => { await supabase.auth.signOut(); window.location.replace("/auth"); }}
+              className="flex items-center gap-1.5 rounded-lg border border-neon-red/40 bg-card/70 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-neon-red transition-all hover:bg-neon-red/10"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back
-            </Link>
+              <LogOut className="h-3.5 w-3.5" /> Logout
+            </button>
             <div>
               <h1 className="flex items-center gap-2 text-lg font-bold text-neon-cyan" style={{ textShadow: "0 0 14px hsl(180 100% 60% / 0.45)" }}>
                 <Building2 className="h-4 w-4" /> Control Room

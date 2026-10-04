@@ -55,9 +55,10 @@ export default function Auth() {
     if (busy) return;
     setBusy(true);
     try {
+      await supabase.auth.signOut();
       const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
-        extraParams: { prompt: "select_account" },
+        extraParams: { prompt: "select_account consent", max_age: "0" },
       });
       if (result.error) throw result.error instanceof Error ? result.error : new Error(String(result.error));
       // if redirected, browser will navigate away
