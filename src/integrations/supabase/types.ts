@@ -581,6 +581,10 @@ export type Database = {
         Args: { _space_id: string; _user_id: string }
         Returns: boolean
       }
+      control_room_check_service: {
+        Args: { _password: string }
+        Returns: boolean
+      }
       control_room_set_password: {
         Args: { _password: string }
         Returns: undefined
