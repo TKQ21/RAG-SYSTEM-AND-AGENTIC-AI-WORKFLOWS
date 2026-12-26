@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -21,6 +21,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -46,6 +47,7 @@ export type Database = {
           session_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string | null
@@ -94,6 +96,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -142,6 +145,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_password_hash?: string | null
           company_code: string
@@ -180,6 +184,7 @@ export type Database = {
           start_char: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           chunk_index: number
           company_id: string
@@ -247,6 +252,7 @@ export type Database = {
           status: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           chunk_count?: number
           company_id: string
@@ -300,6 +306,7 @@ export type Database = {
           owner_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -339,6 +346,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key: string
@@ -362,6 +370,7 @@ export type Database = {
           name: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -402,6 +411,7 @@ export type Database = {
           success: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -454,6 +464,7 @@ export type Database = {
           space_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           access_level?: string
           company_id: string
@@ -494,6 +505,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -515,7 +527,7 @@ export type Database = {
     Functions: {
       admin_add_admin_email: { Args: { _email: string }; Returns: undefined }
       admin_all_spaces: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           chunk_count: number
           created_at: string
@@ -529,7 +541,7 @@ export type Database = {
         }[]
       }
       admin_list_admin_emails: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -563,7 +575,7 @@ export type Database = {
       }
       admin_remove_admin_email: { Args: { _email: string }; Returns: undefined }
       admin_user_overview: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           chunk_count: number
           doc_count: number
@@ -590,7 +602,7 @@ export type Database = {
         Returns: undefined
       }
       control_room_unlock: { Args: { _password: string }; Returns: boolean }
-      current_company_id: { Args: never; Returns: string }
+      current_company_id: { Args: Record<PropertyKey, never>; Returns: string }
       delete_document: { Args: { _document_id: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -599,12 +611,12 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_company_admin: { Args: never; Returns: boolean }
+      is_company_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_space_owner: {
         Args: { _space_id: string; _user_id: string }
         Returns: boolean
       }
-      is_super_admin: { Args: never; Returns: boolean }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       join_company_with_code: { Args: { _code: string }; Returns: Json }
       match_document_chunks: {
         Args: {
@@ -627,9 +639,12 @@ export type Database = {
           start_char: number
         }[]
       }
-      my_company: { Args: never; Returns: Json }
-      my_company_has_admin_password: { Args: never; Returns: boolean }
-      provision_my_profile: { Args: never; Returns: Json }
+      my_company: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_company_has_admin_password: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      provision_my_profile: { Args: Record<PropertyKey, never>; Returns: Json }
       same_company: { Args: { _user_id: string }; Returns: boolean }
       set_user_role: {
         Args: { _enabled: boolean; _role: string; _user_id: string }
@@ -640,7 +655,7 @@ export type Database = {
         Returns: string
       }
       super_admin_all_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           company_id: string
           company_name: string
@@ -651,7 +666,7 @@ export type Database = {
         }[]
       }
       super_admin_companies: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           chunk_count: number
           company_code: string
@@ -711,7 +726,7 @@ export type Database = {
         Args: { _company_id: string; _user_id: string }
         Returns: undefined
       }
-      sync_my_admin_role: { Args: never; Returns: boolean }
+      sync_my_admin_role: { Args: Record<PropertyKey, never>; Returns: boolean }
       verify_company_admin_password: {
         Args: { _company_name: string; _password: string }
         Returns: boolean
