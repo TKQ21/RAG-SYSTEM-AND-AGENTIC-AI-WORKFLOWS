@@ -3,6 +3,7 @@ import { Building2, Plus, RefreshCw, Power, Globe, Users, ShieldCheck, KeyRound,
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/format";
+import { getCompanyStatusLabel, getNextCompanyStatus, isCompanyActive } from "@/lib/companyStatus";
 
 interface CompanyRow {
   id: string;
@@ -82,18 +83,23 @@ export function CompanyManager() {
     load();
   };
 
-  const setCompanyPassword = async (id: string, value: string) => {
-    const { error } = await api().rpc("super_admin_set_company_password", { _company_id: id, _password: value });
-    if (error) { toast.error(error.message); return; }
+  const setCompanyPassword = async (id: string, value: string): Promise<boolean> => {
+    if (value.trim().length < 6) {
+      toast.error("Use at least 6 characters for the company admin password");
+      return false;
+    }
+    const { error } = await api().rpc("super_admin_set_company_password", { _company_id: id, _password: value.trim() });
+    if (error) { toast.error(error.message); return false; }
     toast.success("Company admin password updated");
+    return true;
   };
 
 
   const setStatus = async (id: string, status: string) => {
     const { error } = await api().rpc("super_admin_set_company_status", { _company_id: id, _status: status });
     if (error) { toast.error(error.message); return; }
-    toast.success(status === "active" ? "Company activated" : "Company suspended");
-    load();
+    toast.success(status === "active" ? "Company activated" : "Company suspended; Admin access is blocked");
+    await load();
   };
 
   const setCompanyDomain = async (id: string, value: string) => {
@@ -194,12 +200,12 @@ export function CompanyManager() {
                 </span>
                 <span
                   className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-                    c.status === "active"
+                    isCompanyActive(c.status)
                       ? "border-neon-green/30 bg-neon-green/10 text-neon-green"
                       : "border-neon-red/30 bg-neon-red/10 text-neon-red"
                   }`}
                 >
-                  {c.status}
+                  {getCompanyStatusLabel(c.status)}
                 </span>
                 <span className="font-mono text-[10px] text-muted-foreground">
                   {c.user_count} users · {c.doc_count} docs · {c.chunk_count} chunks · {c.query_count} queries
@@ -211,12 +217,17 @@ export function CompanyManager() {
                 <div className="space-y-3 border-t border-border/40 px-3 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
-                      onClick={() => setStatus(c.id, c.status === "active" ? "suspended" : "active")}
+                      onClick={() => setStatus(c.id, getNextCompanyStatus(c.status))}
                       className="flex items-center gap-1.5 rounded-lg border border-neon-red/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neon-red hover:bg-neon-red/10"
                     >
-                      <Power className="h-3 w-3" /> {c.status === "active" ? "Suspend" : "Activate"}
+                      <Power className="h-3 w-3" /> {isCompanyActive(c.status) ? "Suspend" : "Activate"}
                     </button>
                     <DomainEditor onSave={(v) => setCompanyDomain(c.id, v)} />
+                  </div>
+
+                  <div className="rounded-lg border border-neon-green/20 bg-background/30 p-2.5">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-neon-green">Company admin password</p>
+                    <p className="mb-2 text-[10px] text-muted-foreground">Saved passwords cannot be viewed. Set or reset one here, then use it with this company name or access code on the Admin screen.</p>
                     <PasswordEditor onSave={(v) => setCompanyPassword(c.id, v)} />
                   </div>
 
@@ -297,23 +308,34 @@ function DomainEditor({ onSave }: { onSave: (value: string) => void }) {
   );
 }
 
-function PasswordEditor({ onSave }: { onSave: (value: string) => void }) {
+function PasswordEditor({ onSave }: { onSave: (value: string) => Promise<boolean> }) {
   const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    const saved = await onSave(value);
+    if (saved) setValue("");
+    setSaving(false);
+  };
   return (
     <div className="flex items-center gap-1.5">
       <KeyRound className="h-3 w-3 text-neon-green" />
       <input
+        aria-label="New company admin password"
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="new admin password"
+        onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
+        placeholder="New password (6+ characters)"
         className="w-[170px] rounded-lg border border-border bg-background px-2 py-1 text-[11px] text-foreground outline-none focus:border-neon-green/50"
       />
       <button
-        onClick={() => { onSave(value); setValue(""); }}
-        className="rounded-lg border border-neon-green/40 bg-neon-green/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neon-green"
+        onClick={() => void save()}
+        disabled={saving || value.trim().length < 6}
+        className="rounded-lg border border-neon-green/40 bg-neon-green/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neon-green disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Save
+        {saving ? "Saving…" : "Set / Reset"}
       </button>
     </div>
   );
